@@ -23417,17 +23417,15 @@ function lookFor(){
 }
 
 /* ── Materials ─────────────────────────────────────────────────────── */
-const GRAIN_LUM={cloth:0.44, leather:0.124};   // mean (linear) luminance of each grain texture
 // Graded: outfit textures, slightly desaturated so gear reads evenly.
-// Close-up grain (weave or leather) is laid over everything that isn't metal.
-function gradedMat(base, L, metal, grain){
+function gradedMat(base, L, metal){
   const m=new T.MeshStandardMaterial({map:tex(base,true), normalMap:tex(base.replace(/_\d$/,'')+'_N'),
     roughnessMap:tex(base.replace(/_\d$/,'')+'_ORM'), metalnessMap:tex(base.replace(/_\d$/,'')+'_ORM'),
     aoMap:tex(base.replace(/_\d$/,'')+'_ORM'), roughness:1, metalness:metal?1:0.85});
-  const u={uDesat:{value:L.desat}, uTint:{value:new T.Vector3(...L.tint)}, uGrain:{value:_tile(grain,true)}, uGrainAvg:{value:GRAIN_LUM[grain]}};
+  const u={uDesat:{value:L.desat}, uTint:{value:new T.Vector3(...L.tint)}};
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,u);
-    sh.fragmentShader='uniform float uDesat; uniform vec3 uTint; uniform sampler2D uGrain; uniform float uGrainAvg;\n'+sh.fragmentShader.replace('#include <map_fragment>',
-      '#include <map_fragment>\n float _l=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(_l), uDesat) * uTint * 1.25;\n float _g=dot(texture2D(uGrain,vMapUv*9.0).rgb,vec3(0.299,0.587,0.114))/uGrainAvg;\n diffuseColor.rgb *= mix(clamp(_g,0.4,1.7), 1.0, texture2D(metalnessMap,vMetalnessMapUv).b);'); };
+    sh.fragmentShader='uniform float uDesat; uniform vec3 uTint;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n float _l=dot(diffuseColor.rgb,vec3(0.299,0.587,0.114));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(_l), uDesat) * uTint * 1.25;'); };
   m.customProgramCacheKey=()=>'toh-graded';
   return m;
 }
@@ -23874,11 +23872,11 @@ async function buildFigure(spec, L){
   // its colourway's typical tone, already dark.
   const skinMat=new T.MeshStandardMaterial({color:new T.Color(spec.skin).multiplyScalar(R?1:0.62), roughness:0.6});
   const cloth={};
-  const clothMat=(f,grain)=>cloth[f+grain]||(cloth[f+grain]=gradedMat(spec.dyes[f]||f, L, f==='Knight', grain));
-  const pick=(n,grain)=>{ const f=/MI_(Knight|Noble|Wizard|Ranger|Peasant)/.exec(n);
-    return /Regular|Superhero/.test(n)?skinMat:clothMat(f?f[1]:'Peasant', grain); };
-  const assign=(o,grain)=>{ o.castShadow=true; o.frustumCulled=false;
-    if(Array.isArray(o.material)) o.material=o.material.map(m=>pick(m.name,grain)); else o.material=pick(o.material.name,grain); };
+  const clothMat=f=>cloth[f]||(cloth[f]=gradedMat(spec.dyes[f]||f, L, f==='Knight'));
+  const pick=n=>{ const f=/MI_(Knight|Noble|Wizard|Ranger|Peasant)/.exec(n);
+    return /Regular|Superhero/.test(n)?skinMat:clothMat(f?f[1]:'Peasant'); };
+  const assign=o=>{ o.castShadow=true; o.frustumCulled=false;
+    if(Array.isArray(o.material)) o.material=o.material.map(m=>pick(m.name)); else o.material=pick(o.material.name); };
   root.updateMatrixWorld(true);
   // Outfits cover the body; only its head and neck show.
   root.traverse(o=>{ if(o.isSkinnedMesh) o.visible=false; });
@@ -23886,12 +23884,12 @@ async function buildFigure(spec, L){
   else _showBaseHead(root, spec, skinMat.color);
   // Every other piece shares the base skeleton, so one pose drives them all.
   for(let i=1;i<loaded.length;i++){
-    const sc=cloneScene(loaded[i].scene), meshes=[], grain=/_Feet|_Acc_Paul|Ranger|Knight_(Body_Armor|Arms|Legs)/.test(names[i])?'leather':'cloth';
+    const sc=cloneScene(loaded[i].scene), meshes=[];
     sc.traverse(o=>{ if(o.isSkinnedMesh) meshes.push(o); });
     meshes.forEach(o=>{
       const bones=o.skeleton.bones.map(b=>boneBy[b.name]||b);
       o.bind(new T.Skeleton(bones,o.skeleton.boneInverses), o.bindMatrix);
-      assign(o,grain); root.add(o);
+      assign(o); root.add(o);
     });
   }
   // Race proportions on the skeleton: leg length and head size.
