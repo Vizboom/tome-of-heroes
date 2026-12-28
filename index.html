@@ -23716,6 +23716,7 @@ const RACE_HEADS=[
   {k:['shadar-kai'], m:{Male:'Elf_Male',Female:'Elf_Female'}, skin:'#a09a9c', key:'green', hair:'#2a2830', grey:0.75, fit:[1.12,1.06,1.16]},
   {k:['elf','eladrin'], not:['sea elf','elf (sea)'], m:{Male:'Elf_Male',Female:'Elf_Female'}, skin:'#e4c0ae', hand:'#cfa592', key:'green', hair:'#c99f58', fit:[1.12,1.06,1.16]},
   {k:['human'],   m:{Male:'Human_Male',Female:'Human_Female'}, skin:'#a86a48', key:'green', hair:'#4a2f1d', fit:[1.12,1.06,1.16]},
+  {k:['goliath'], m:{Male:'Goliath_Male',Female:'Goliath_Female'}, skin:'#646872', key:'green', hair:'#2a2430', fit:{Male:[1.19,1.06,1.2],Female:[1.16,1.06,1.3]}},
 ];
 // Scale colours by dragon ancestry, read from the race's name.
 const DRAGON_COLS={red:'#861f16',green:'#33582a',black:'#2a2a31',blue:'#26437e',white:'#b9bdc0',brass:'#94733a',copper:'#8a4c2c',gold:'#ad8430',bronze:'#66502a',silver:'#7c8492',ravenite:'#2a2a31',draconblood:'#ad8430'};
@@ -24011,7 +24012,7 @@ function _flatSkinned(src){
   g.setAttribute('position',new T.BufferAttribute(P,3)); return g;
 }
 // How bright the key paint is on each head, on average: what comes out as the dye itself.
-const KEY_LUM={Human_Male:0.2,Human_Female:0.19,Elf_Male:0.3,Elf_Female:0.19,Drow_Male:0.3,Drow_Female:0.26,Satyr_Male:0.19,Satyr_Female:0.38,Dragonborn_Male:0.26,Dragonborn_Female:0.27};
+const KEY_LUM={Human_Male:0.2,Human_Female:0.19,Elf_Male:0.3,Elf_Female:0.19,Drow_Male:0.3,Drow_Female:0.26,Satyr_Male:0.19,Satyr_Female:0.38,Dragonborn_Male:0.26,Dragonborn_Female:0.27,Goliath_Male:0.26,Goliath_Female:0.27};
 // The sculpted head (and folded wings) of a race on the shared body.
 function addRaceHead(spec, B, head, wing, leg){
   const paint=m=>{ m=m.clone(); m.metalness=Math.min(m.metalness,0.3); m.color.setScalar(0.86);
