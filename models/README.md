@@ -18,8 +18,10 @@ Used by the Equip tab's 3D paperdoll (see the `3D PAPERDOLL` module near the end
 ## Race heads (`heads/`)
 
 - `Gnome_Male`, `Gnome_Female`, `Bugbear_Male`, `Bugbear_Female`, `Owlin_1` (great horned owl), `Owlin_2` (barn owl) and `Owlin_Wing` were generated with [Higgsfield](https://higgsfield.ai): a concept image each, then image-to-3D with PBR maps.
+- So were `Human_*`, `Elf_*`, `Drow_*`, `Dragonborn_*`, `Satyr_*` (each `_Male`/`_Female`) and `Satyr_Leg` (worn in place of the shoes when no boots are equipped; origin on the floor under the shin). Their hair is painted key green and the Dragonborn's scales key red: the viewer swaps that paint for the character's hair colour or dragon ancestry (`key` in `RACE_HEADS`, `DRAGON_COLS`, `KEY_LUM`).
+- The Dragonborn still take their tail, recoloured, from `Race_Dragonborn_*`. `Race_Elf_*` is no longer used by the viewer; Sea Elves and Tritons keep their `Race_*` bodies.
 - Metres on the unscaled figure, +Z front, origin at the `Head` bone (`Owlin_Wing`: at the shoulder joint, mirrored for the right side). They ride rigidly on that bone and replace the base head; the base neck stays, tinted. meshopt, WebP textures.
-- Which race gets which head, its hand covering (`tex/Mat_fur`, `tex/Mat_feather`, also from Higgsfield) and how far headgear is let out to fit it is `RACE_HEADS` in `index.html`; heights and proportions are in `RACE_BUILD`.
+- Which race gets which head, its hand covering (`tex/Mat_fur`, `tex/Mat_feather`, `tex/Mat_scale`, also from Higgsfield) and how far headgear is let out to fit it is `RACE_HEADS` in `index.html`; heights and proportions are in `RACE_BUILD`.
 
 ## Repainted textures
 

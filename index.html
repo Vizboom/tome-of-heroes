@@ -23376,7 +23376,9 @@ function dollSpec(char){
   (CHEST_PARTS[_armourKind(eq.chest)]||[]).forEach(p=>{ const k=/_(Body|Legs)/.exec(p); if(k) P[k[1]]=p; else acc.push(p); });
   if(eq.gloves) P.Arms=_glovesPart(nm(eq.gloves));
   if(eq.boots) P.Feet=_bootsPart(nm(eq.boots));
-  const pre=body+'_', parts=[P.Body,P.Legs,P.Arms,P.Feet,...acc].map(p=>pre+p);
+  const own=_raceHead(char, body, h);
+  if(own&&own.legs){ if(eq.boots) own.legs=null; else P.Feet=null; }   // hooves show unless something is worn over them
+  const pre=body+'_', parts=[P.Body,P.Legs,P.Arms,P.Feet,...acc].filter(Boolean).map(p=>pre+p);
   if(/gorget/.test(allNames)) parts.push(pre+'Noble_Acc_Gorget');
   if(/scarf|shawl/.test(allNames)) parts.push(pre+'Knight_Acc_Scarf');
   const hn=nm(eq.head);
@@ -23406,16 +23408,16 @@ function dollSpec(char){
   const horns=F.horns||null;
   // Races with a sculpted body (Fantasy Races Kit) bring their own head, hair,
   // ears and tail, and their own proportions; the rest keep the mannequin.
-  const race=_raceBody(char, body, h);
-  if(race) return {body, skin:race.skin, race, parts, dyes, ears:null, tail:null, height, build:{w:1,legs:1,head:1},
+  let race=_raceBody(char, body, h);
+  if(own&&race&&race.m!=='Dragonborn') race=null;   // the sculpted head replaces all of it but a dragonborn's tail
+  if(race&&!own) return {body, skin:race.skin, race, parts, dyes, ears:null, tail:null, height, build:{w:1,legs:1,head:1},
     hat:hat?{kind:hat, glow:RARITY_GLOW[eq.head.rarity]||null}:null, hooded,
     cape:/cloak|cape|mantle/.test(allNames), horns:null, hornCol:null, weapons};
-  const own=_raceHead(char, body, h);
   // Brows take the character's hair colour; hairless races have none.
   const brow=F.noHair?null:_parseColorWord(char.hair,_HAIR_WORDS,F.hairDef||'#3d2718');
-  return {body, skin:own?own.skin:skin, own, hooded, brow, parts, dyes, ears:hooded||own?null:(F.ears||null), tail:_raceTail(char.race), height, build:{w:RB.w,legs:RB.legs,head:RB.head[body]||RB.head,arms:RB.arms||1,chest:RB.chest||1,stoop:RB.stoop||0},
+  return {body, skin:own?own.skin:skin, own, race:own?race:null, hooded, brow, parts, dyes, ears:hooded||own?null:(F.ears||null), tail:own?null:_raceTail(char.race), height, build:{w:RB.w,legs:RB.legs,head:RB.head[body]||RB.head,arms:RB.arms||1,chest:RB.chest||1,stoop:RB.stoop||0},
     hat:hat?{kind:hat, glow:RARITY_GLOW[eq.head.rarity]||null}:null,
-    cape:/cloak|cape|mantle/.test(allNames), horns:hooded&&horns!=='ridge'?null:horns, hornCol:F.skin==='dragon'?skin:'#2b2226', weapons};
+    cape:/cloak|cape|mantle/.test(allNames), horns:own||(hooded&&horns!=='ridge')?null:horns, hornCol:F.skin==='dragon'?skin:'#2b2226', weapons};
 }
 
 function lookFor(){
@@ -23691,23 +23693,40 @@ const RACE_BUILD=[
   {k:['gith','vedalken'],        h:1.85, w:0.9,  legs:1.04, head:1.0},
   {k:['drow','elf','eladrin'],   h:1.76, w:0.93, legs:1.03, head:0.98},
   {k:['tabaxi','yuan-ti'],       h:1.78, w:0.95, legs:1.02, head:1.0},
+  {k:['satyr'],                  h:1.7,  w:1.0,  legs:1.0,  head:1.0},
   {k:['aasimar'],                h:1.8,  w:1.0,  legs:1.0,  head:1.0},
 ];
 // Races with a sculpted head of their own on the shared body (models/heads/).
 // m: the head model (one per body, or several to pick from), skin: the tone of
 // the neck and hands, hide: the hands' fur or feathers, hand: their tint, wings: folded on the back,
 // grey: how far the colours fade to stone grey, fit: how much wider, taller and
-// deeper than the shared skull (HEAD_EGG) it is, for headgear. First keyword match wins.
+// deeper than the shared skull (HEAD_EGG) it is, for headgear. key: the paint
+// colour on the texture that stands for hair ('green', recoloured to the
+// character's hair, else to `hair`) or scales ('red', recoloured to the dragon
+// ancestry); horned: horns that a crown sits between; legs: hooved shins worn when there are no boots; not: names the
+// entry must leave alone. First keyword match wins.
 const RACE_HEADS=[
   {k:['deep gnome','svirfneblin'], m:{Male:'Gnome_Male',Female:'Gnome_Female'}, skin:'#6f6a6c', grey:0.8, fit:[1.24,1.1,1.42]},
   {k:['gnome'],   m:{Male:'Gnome_Male',Female:'Gnome_Female'}, skin:'#a8603c', fit:[1.24,1.1,1.42]},
   {k:['bugbear'], m:{Male:'Bugbear_Male',Female:'Bugbear_Female'}, skin:{Male:'#7a3520',Female:'#4a3a2c'}, hide:'Mat_fur', hand:{Male:'#b8a89c',Female:'#4c5450'}, fit:[1.32,1.14,1.42]},
   {k:['owlin'],   m:['Owlin_1','Owlin_2'], skin:['#9a8468','#e0c090'], hide:'Mat_feather', hand:['#c8bcae','#ffe8c4'], wings:'Owlin_Wing', fit:[1.46,1.14,1.42]},
+  {k:['dragonborn'], m:{Male:'Dragonborn_Male',Female:'Dragonborn_Female'}, skin:null, hide:'Mat_scale', horned:true, key:'red', fit:{Male:[1.3,1.12,1.4],Female:[1.3,1.12,1.4]}},
+  {k:['satyr'],   m:{Male:'Satyr_Male',Female:'Satyr_Female'}, skin:'#a86a48', key:'green', hair:'#5b3a24', legs:'Satyr_Leg', horned:true, fit:[1.12,1.06,1.16]},
+  {k:['drow','dark elf'], m:{Male:'Drow_Male',Female:'Drow_Female'}, skin:'#4a4454', key:'green', hair:'#ece9e2', fit:[1.12,1.06,1.16]},
+  {k:['shadar-kai'], m:{Male:'Elf_Male',Female:'Elf_Female'}, skin:'#a09a9c', key:'green', hair:'#2a2830', grey:0.75, fit:[1.12,1.06,1.16]},
+  {k:['elf','eladrin'], not:['sea elf','elf (sea)'], m:{Male:'Elf_Male',Female:'Elf_Female'}, skin:'#e4c0ae', hand:'#cfa592', key:'green', hair:'#c99f58', fit:[1.12,1.06,1.16]},
+  {k:['human'],   m:{Male:'Human_Male',Female:'Human_Female'}, skin:'#a86a48', key:'green', hair:'#4a2f1d', fit:[1.12,1.06,1.16]},
 ];
+// Scale colours by dragon ancestry, read from the race's name.
+const DRAGON_COLS={red:'#861f16',green:'#33582a',black:'#2a2a31',blue:'#26437e',white:'#b9bdc0',brass:'#94733a',copper:'#8a4c2c',gold:'#ad8430',bronze:'#66502a',silver:'#7c8492',ravenite:'#2a2a31',draconblood:'#ad8430'};
 function _raceHead(char, body, h){
-  const r=String(char.race||'').toLowerCase(), b=RACE_HEADS.find(b=>b.k.some(k=>r.indexOf(k)>=0)); if(!b) return null;
+  const r=String(char.race||'').toLowerCase(), b=RACE_HEADS.find(b=>b.k.some(k=>r.indexOf(k)>=0)&&!(b.not||[]).some(k=>r.indexOf(k)>=0)); if(!b) return null;
   const key=Array.isArray(b.m)?h%b.m.length:body;
-  return {m:b.m[key], skin:typeof b.skin==='string'?b.skin:b.skin[key], hide:b.hide||null, hand:b.hand?b.hand[key]:null, wings:b.wings||null, grey:b.grey||0, fit:b.fit};
+  const dye=b.key==='green'?_parseColorWord(char.hair,_HAIR_WORDS,b.hair):
+    b.key==='red'?_parseColorWord(r,DRAGON_COLS,DRAGON_COLS[['red','green','black'][h%3]]):null;
+  const of=v=>v&&typeof v==='object'&&!Array.isArray(v)||Array.isArray(b.m)&&Array.isArray(v)?v[key]:v;
+  return {m:b.m[key], skin:of(b.skin)||dye, hide:b.hide||null, hand:of(b.hand)||null, wings:b.wings||null, legs:b.legs||null, grey:b.grey||0, horned:!!b.horned, key:b.key||null, dye,
+    fit:Array.isArray(b.fit)?b.fit:b.fit[body]};
 }
 // Sculpted race bodies (Quaternius Fantasy Races Kit, models/Race_*.glb).
 // m: the model, tex: its texture set, v: skin colourways to pick from
@@ -23890,6 +23909,16 @@ function _showRaceHead(root, R, spec){
     else if(/Body$/.test(n)){ o.material=skinM; o.geometry=_headOnly(o); o.visible=true; }
   });
 }
+// Of a sculpted body under a separate head: just its neck and tail, recoloured.
+function _showTail(root, R, spec, tone){
+  const m=_tinted(new T.MeshStandardMaterial({map:tex('Race_'+R.tex+R.v,true), normalMap:tex('Race_'+R.tex+'N'), roughness:0.72, metalness:0}), tone, R.v===3?0.035:0.13);
+  root.traverse(o=>{
+    if(!o.isSkinnedMesh) return;
+    o.castShadow=true; o.frustumCulled=false; const n=o.name||'';
+    if(/Tail/.test(n)){ o.material=m; o.visible=true; }
+    else if(/Body$/.test(n)){ o.material=m; o.geometry=_headOnly(o,['neck_01'],['Head']); o.visible=true; }
+  });
+}
 // A texture's shading as greyscale, recoloured: `avg` is the luminance that
 // comes out as `color` itself (lighter and darker texels scale from there).
 function _tinted(m, color, avg){
@@ -23949,13 +23978,13 @@ function _flatGeo(o){
 }
 // Press the parts of a race's head that would poke through headgear back onto
 // the skull. `all`: a helmet or hood covers the lot; otherwise only the crown
-// of the head, under a hat.
-function _pressHead(geo, all, fit){
+// of the head, under a hat. `open`: a hood, which leaves the face and muzzle free.
+function _pressHead(geo, all, fit, open){
   const c=new T.Vector3(...HEAD_EGG.c), r=new T.Vector3(...HEAD_EGG.r).multiply(new T.Vector3(...fit)), v=new T.Vector3(), d=new T.Vector3(), P=geo.attributes.position;
   for(let i=0;i<P.count;i++){
     v.fromBufferAttribute(P,i); d.copy(v).sub(c).divide(r);
     const low=all&&d.y<0?d.y:0; d.y-=low;   // straight down below the middle: jaw and neck
-    const n=d.length(), lim=all?(d.z>0.6*n?1.04:0.97):0.98;
+    const n=d.length(), lim=!all?0.98:open?T.MathUtils.lerp(0.97,3,T.MathUtils.smoothstep(d.z/(n||1),0.6,0.85)):d.z>0.6*n?1.04:0.97;
     if(n<=lim) continue;
     const t=all?1:T.MathUtils.smoothstep(v.y,0.115,0.15); if(!t) continue;
     d.multiplyScalar(lim/n); d.y+=low; d.multiply(r).add(c); v.lerp(d,t); P.setXYZ(i,v.x,v.y,v.z);
@@ -23981,22 +24010,35 @@ function _flatSkinned(src){
   for(let i=0;i<a.count;i++){ P[i*3]=a.getX(i); P[i*3+1]=a.getY(i); P[i*3+2]=a.getZ(i); }
   g.setAttribute('position',new T.BufferAttribute(P,3)); return g;
 }
+// How bright the key paint is on each head, on average: what comes out as the dye itself.
+const KEY_LUM={Human_Male:0.2,Human_Female:0.19,Elf_Male:0.3,Elf_Female:0.19,Drow_Male:0.3,Drow_Female:0.26,Satyr_Male:0.19,Satyr_Female:0.38,Dragonborn_Male:0.26,Dragonborn_Female:0.27};
 // The sculpted head (and folded wings) of a race on the shared body.
-function addRaceHead(spec, B, head, wing){
+function addRaceHead(spec, B, head, wing, leg){
   const paint=m=>{ m=m.clone(); m.metalness=Math.min(m.metalness,0.3); m.color.setScalar(0.86);
-    if(spec.own.grey){ const u={uGrey:{value:spec.own.grey}};
-      m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,u); sh.fragmentShader='uniform float uGrey;\n'+sh.fragmentShader.replace('#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb,vec3(0.299,0.587,0.114)))*vec3(0.92,0.94,1.04), uGrey);'); };
-      m.customProgramCacheKey=()=>'toh-grey'; }
+    const {grey,key,dye}=spec.own;
+    if(grey||key){ const u={uGrey:{value:grey}, uDye:{value:new T.Color(dye||'#fff')}};
+      // The key paint gives way to the dye, keeping its brushwork; a little of
+      // it reflected onto skin is taken out.
+      const swap=key==='green'?`float _o=max(diffuseColor.r,diffuseColor.b), _g=diffuseColor.g+0.004;
+        float _m=max(smoothstep(0.05,0.3,(diffuseColor.g-_o)/_g), smoothstep(0.6,0.85,_g/(diffuseColor.r+0.004))*smoothstep(0.45,0.65,(diffuseColor.g-diffuseColor.b)/_g));
+        vec3 _d=uDye*min(diffuseColor.g/uLum,2.2);`
+        :key==='red'?`float _r=diffuseColor.r+0.004, _m=smoothstep(0.45,0.75,(_r-max(diffuseColor.g,diffuseColor.b))/_r)*(1.0-smoothstep(0.12,0.3,(diffuseColor.g-diffuseColor.b)/_r));
+        vec3 _d=uDye*min(diffuseColor.r/uLum,2.2);`:'float _m=0.0; vec3 _d=vec3(0.0);';
+      u.uLum={value:KEY_LUM[spec.own.m]||0.2};
+      m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,u); sh.fragmentShader='uniform float uGrey,uLum; uniform vec3 uDye;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n'+swap+'\n diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb,vec3(0.299,0.587,0.114)))*vec3(0.92,0.94,1.04), uGrey), _d, _m);'); };
+      m.customProgramCacheKey=()=>'toh-own-'+key; }
     return m; };
   const put=(gltf, bone, at, rot, scale, press)=>{
     const g=new T.Group(); gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse(o=>{ if(!o.isMesh) return; const geo=_flatGeo(o); if(press!=null) _pressHead(geo,press,spec.own.fit);
+    gltf.scene.traverse(o=>{ if(!o.isMesh) return; const geo=_flatGeo(o); if(press!=null) _pressHead(geo,press,spec.own.fit,spec.parts.some(p=>/Hood/.test(p)));
       const m=new T.Mesh(geo,paint(o.material)); m.castShadow=true; g.add(m); });
     g.position.copy(at); if(rot) g.rotation.set(...rot); g.scale.set(...scale); bone.attach(g); return g; };
   const hp=_wp(B.Head), k=B.Head.getWorldScale(new T.Vector3()).y;
-  const hatted=spec.hat&&spec.hat.kind!=='band'||spec.parts.some(p=>/Crown/.test(p));
+  const hatted=spec.hat&&spec.hat.kind!=='band'||!spec.own.horned&&spec.parts.some(p=>/Crown/.test(p));
   put(head, B.Head, hp, null, [k/spec.build.w,k,k/spec.build.w], spec.hooded?true:hatted?false:null);
+  if(leg) ['l','r'].forEach(sd=>{ const a=_wp(B['foot_'+sd]), q=sd==='l'?1:-1;   // hooves on the floor, fur up into the breeches
+    put(leg, B['calf_'+sd], new T.Vector3(a.x,0,a.z+0.035), null, [1.25*q,1,1.1]); });
   if(wing && B.clavicle_l && B.spine_03) ['l','r'].forEach(sd=>{ const q=sd==='l'?1:-1, c=_wp(B['upperarm_'+sd]);
     put(wing, B.spine_03, new T.Vector3(c.x*0.72,c.y+0.02,c.z-0.13), WING_ROT.map((a,i)=>i?a*q:a), [WING_K*q,WING_K,WING_K]); });
 }
@@ -24009,8 +24051,8 @@ async function buildFigure(spec, L){
   const R=spec.race;
   const names=[R?'Race_'+R.m+'_'+spec.body:'Base_'+spec.body, ...spec.parts];
   const own=spec.own, ownFit=own&&own.fit.map((f,i)=>i===1?f:f/spec.build.w);   // breadth widens the body and the headgear, not the head
-  const [loaded,ownHead,ownWing]=await Promise.all([Promise.all(names.map(n=>glb(n))),
-    own?glb('heads/'+own.m):null, own&&own.wings?glb('heads/'+own.wings):null]);
+  const [loaded,ownHead,ownWing,ownLeg]=await Promise.all([Promise.all(names.map(n=>glb(n))),
+    own?glb('heads/'+own.m):null, own&&own.wings?glb('heads/'+own.wings):null, own&&own.legs?glb('heads/'+own.legs):null]);
   const root=cloneScene(loaded[0].scene);
   let skel=null; root.traverse(o=>{ if(o.isSkinnedMesh&&!skel) skel=o.skeleton; });
   const boneBy={}; skel.bones.forEach(b=>boneBy[b.name]=b);
@@ -24028,7 +24070,8 @@ async function buildFigure(spec, L){
   root.updateMatrixWorld(true);
   // Outfits cover the body; only its head and neck show.
   root.traverse(o=>{ if(o.isSkinnedMesh) o.visible=false; });
-  if(R) _showRaceHead(root, R, spec);
+  if(R&&own) _showTail(root, R, spec, skinMat.color.clone());
+  else if(R) _showRaceHead(root, R, spec);
   else _showBaseHead(root, spec, skinMat.color.clone());
   if(own&&own.hand) skinMat.color.set(own.hand);
   const gear=[];
@@ -24083,7 +24126,7 @@ async function buildFigure(spec, L){
   TAIL_REST.forEach((d,i)=>aim(B['Tail_'+(i+1)],B['Tail_'+(i+2)],d));
   const held={r:false,l:false};
   root.updateMatrixWorld(true);
-  const floor0=new T.Box3().setFromObject(root).min.y;   // the feet, before anything is held
+  const floor0=own&&own.legs?0:new T.Box3().setFromObject(root).min.y;   // the feet, before anything is held
   const models=await Promise.all(spec.weapons.map(w=>w.model?glb('weapons/'+w.model.m).catch(()=>null):null));
   spec.weapons.forEach((w,wi)=>{
     const sd=w.hand, hb=B['hand_'+sd]; if(!hb||!B['index_01_'+sd]) return;
@@ -24121,7 +24164,7 @@ async function buildFigure(spec, L){
   });
   if(spec.horns && B.Head) addHorns(B.Head, spec.horns, spec.hornCol);
   if(spec.hat && B.Head) addHat(B.Head, spec.hat, ownFit||undefined);
-  if(own) addRaceHead(spec, B, ownHead, ownWing);
+  if(own) addRaceHead(spec, B, ownHead, ownWing, ownLeg);
   const tail=addRaceFeatures(spec, B, skinMat);
   // An empty hand hangs with its fingers a little bent.
   ['r','l'].forEach(sd=>{ if(held[sd]||!B['index_01_'+sd]) return;
