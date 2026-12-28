@@ -2813,29 +2813,35 @@ const _ICON_PICK=(n,list)=>list[(_hashStr(n)>>>0)%list.length];
 function _weaponIconOf(n,gilded){
   const g=b=>gilded?b+'_Golden':b;
   // Shields and staffs are rendered from their paperdoll models, picked as _weaponModel does
-  if(/\bshield\b/.test(n)){
+  if(/\bshield\b|\bbuckler\b/.test(n)){
     if(gilded) return 'Shield_Celtic_Golden';
     if(/round|buckler|targe|wooden/.test(n)) return /\+\d|painted/.test(n)?'Shield_Round_2':'Shield_Round';
     return /\+\d|tower|kite/.test(n)?'Shield_Heater_2':'Shield_Heater';
   }
   if(/\barrows?\b|\bbolts?\b|ammunition/.test(n)) return g('Arrow');
-  if(/\bstaff\b|quarterstaff/.test(n)) return _staffIcon(n);
+  if(/\bstaff\b|quarterstaff|glasstaff(?!')/.test(n)) return _staffIcon(n);
   if(/crossbow/.test(n)) return 'Crossbow';
   if(/whip/.test(n)) return 'Whip';
+  if(/scythe/.test(n)) return 'Scythe';
   if(/spear|\bpike\b|halberd|glaive|trident|\blance\b|javelin/.test(n)) return 'Spear';
   if(/\bsling\b|\bnet\b/.test(n)) return '';
-  if(/\bbow\b|longbow|shortbow|oathbow/.test(n)) return gilded?'Bow_Golden':'Bow_Wooden';
+  if(/\bbow\b|longbow|shortbow|oathbow/.test(n)) return gilded?'Bow_Golden':/evil|infernal|shadow|blood|dark/.test(n)?'Bow_Evil':/long/.test(n)?'Bow_Wooden':'Bow_Wooden2';
   if(/\bdarts?\b/.test(n)) return g('Dart');
-  if(/dagger|knife|sickle|kukri/.test(n)) return g('Dagger');
-  if(/great ?sword|claymore|two.?handed sword|flamberge/.test(n)) return g('Sword_Big');
+  if(/sickle|kukri/.test(n)) return 'Dagger_2';
+  if(/dagger|knife/.test(n)) return g('Dagger');
+  if(/great ?sword|claymore|two.?handed sword|flamberge/.test(n)) return /flame|blood|infernal/.test(n)?'Claymore':g('Sword_Big');
+  if(!gilded&&/scimitar|sabre|saber|cutlass|falchion|katana/.test(n)) return 'Sword_2';
   if(/sword|scimitar|rapier|blade|katana|sabre|saber|cutlass|falchion|avenger|vorpal/.test(n)) return g('Sword');
-  if(/great ?axe|battle ?axe/.test(n)) return g('Axe_Double');
-  if(/\baxe|hand ?axe/.test(n)) return g('Axe_Small');
-  if(/maul|hammer|war pick/.test(n)) return g('Hammer_Double');
+  if(/great ?axe/.test(n)) return g('Axe_Double');
+  if(/hand ?axe|throwing axe/.test(n)) return g('Axe_Small');
+  if(/\baxe|battle ?axe/.test(n)) return 'Axe';
+  if(/maul|great ?hammer/.test(n)) return g('Hammer_Double');
+  if(/hammer|war pick/.test(n)) return 'Hammer_Small';
   if(/\bmace\b|morningstar|flail|club/.test(n)) return 'Mace';
   return null;
 }
 function _staffIcon(n){
+  if(/glass|crystal|staff of defen[cs]e/.test(n)) return 'GlassStaff';
   if(/frost|ice|cold|winter|snow/.test(n)) return 'IceStaff';
   if(/quarterstaff|wood|druid|oak|thorn|vine|nature/.test(n)) return 'WoodenStaff';
   return 'Staff';
@@ -23299,23 +23305,21 @@ function _weaponKind(it){
   return b==='none'?null:b||k||(it.type==='weapon'?'sword':null);
 }
 function _weaponKindOf(n){
-  if(/\bshield\b/.test(n)) return 'shield';
+  if(/\bshield\b|\bbuckler\b/.test(n)) return 'shield';
   if(/\bsling\b|\bnet\b|\barrows?\b|\bbolts?\b|ammunition/.test(n)) return 'none';   // nothing to hold
   if(/crossbow/.test(n)) return 'crossbow';
-  if(/\bbow\b|longbow|shortbow/.test(n)) return 'bow';
+  if(/\bbow\b|longbow|shortbow|oathbow/.test(n)) return 'bow';
   if(/staff|quarterstaff/.test(n)) return 'staff';
-  if(/spear|pike|halberd|glaive|trident|lance|javelin|polearm/.test(n)) return 'spear';
+  if(/spear|pike|halberd|glaive|trident|lance|javelin|polearm|scythe/.test(n)) return 'spear';
   if(/great ?axe|battleaxe|battle axe|handaxe|hand axe|\baxe/.test(n)) return 'axe';
   if(/maul|warhammer|war hammer|light hammer|\bhammer|war pick|\bpick\b|mace|morningstar|flail|club|greatclub/.test(n)) return 'mace';
-  if(/dagger|knife|sickle|dart/.test(n)) return 'dagger';
+  if(/dagger|knife|sickle|kukri|dart/.test(n)) return 'dagger';
   if(/wand|rod|orb|focus|crystal|totem|symbol|amulet|holy/.test(n)) return 'wand';
-  if(/sword|scimitar|rapier|blade|katana|sabre|saber|cutlass|whip/.test(n)) return 'sword';
+  if(/sword|scimitar|rapier|blade|katana|sabre|saber|cutlass|falchion|claymore|flamberge|whip/.test(n)) return 'sword';
   return null;
 }
-// Which model in models/weapons/ (Quaternius Medieval Weapons, RPG Asset Pack
-// and RPG items pack; Mace, Crossbow and Wand were made with Higgsfield) shows
-// an item, if any; whips stay built in code. Legendary and artifact gear gets the golden variant.
-// `k` scales it.
+// Which model in models/weapons/ (all made with Higgsfield) shows an item, if any. Legendary and artifact gear gets the golden variant.
+// `k` scales it, `x` overrides its WEAPON_FRAME facing.
 function _weaponModel(it, kind){
   const n=_weaponText(it), grand=/legendary|artifact/.test(it.rarity||'');
   switch(kind){
@@ -23324,7 +23328,7 @@ function _weaponModel(it, kind){
       if(grand||/gold|holy|sun/.test(n)) return {m:'Sword_Golden'};
       if(/scimitar|sabre|saber|cutlass|falchion|katana/.test(n)) return {m:'Sword_2'};
       if(/short ?sword|rapier/.test(n)) return {m:'Sword',k:0.85};
-      if(/whip/.test(n)) return null;
+      if(/whip/.test(n)) return {m:'Whip'};
       return {m:'Sword'};
     case 'dagger': return {m:/sickle|kukri|curved/.test(n)?'Dagger_2':grand?'Dagger_Golden':'Dagger'};
     case 'axe':
@@ -23337,8 +23341,9 @@ function _weaponModel(it, kind){
       return {m:'Mace'};
     case 'crossbow': return {m:'Crossbow',k:/hand crossbow/.test(n)?0.6:/light/.test(n)?0.85:1};
     case 'wand': return {m:'Wand'};
-    case 'spear': return {m:/scythe/.test(n)?'Scythe':'Spear'};
+    case 'spear': return /scythe/.test(n)?{m:'Scythe',x:[0,0,1]}:{m:'Spear'};   // the scythe's blade reaches forward
     case 'staff':
+      if(/glass|crystal|staff of defen[cs]e/.test(n)) return {m:'GlassStaff'};
       if(/frost|ice|cold|winter|snow/.test(n)) return {m:'IceStaff'};
       if(/quarterstaff|wood|druid|oak|thorn|vine|nature/.test(n)) return {m:'WoodenStaff'};
       return {m:'Staff'};
@@ -23431,7 +23436,7 @@ function gradedMat(base, L, metal){
 }
 
 /* ── Surfaces: shared tileable materials (models/tex/Mat_*.webp) ────── */
-// The weapon models, hats, cape and code-built props have no texture
+// The hats, cape and code-built props have no texture
 // coordinates of their own; they get box-projected ones (_boxUV) and one of
 // these surfaces. `n`: tiles per metre.
 const SURF={steel:{n:3.2,bump:0.5}, gold:{n:3,bump:0.7}, wood:{n:3.6,bump:0.9}, leather:{n:5,bump:0.9}, cloth:{n:3.5,bump:1}};
@@ -23457,40 +23462,14 @@ function _boxUV(geo, n, mtx){
   g.setAttribute('uv',new T.BufferAttribute(uv,2));
   return g;
 }
-// What each Quaternius weapon material is made of: [surface, tint].
-const WEAPON_SURF={
-  Steel:['steel',0xb4bcc8], LightSteel:['steel',0xffffff], DarkSteel:['steel',0x74746e],
-  Gold:['gold',0xffd890], LightGold:['gold',0xfff0c0],
-  LightWood:['wood',0xa8a4a0], DarkWood:['wood',0x68645f], Wood:['wood',0x9a9894], DarkBrown:['leather',0x6a6662],
-  Red:['leather',0xb02a22], LightRed:['leather',0xe04a38], Black:['leather',0x3a3438],
-  Green:['cloth',0x2f8a48], LightBlue:['cloth',0x4a90b0], Staff:['steel',0xd0d8ea],
-};
-// Give a loaded weapon its surfaces, once per model (clones share them).
-function _dressWeapon(model, name){
-  if(model.userData.dressed) return; model.userData.dressed=true;
-  model.scene.updateMatrixWorld(true);
-  model.scene.traverse(o=>{
-    if(!o.isMesh||o.material.map) return;   // already textured
-    const mn=o.material.name;
-    // Blades have wrapped grips; hafts are bare wood.
-    let S=WEAPON_SURF[mn];
-    if(/^(Sword|Dagger|Claymore)/.test(name)&&/Wood/.test(mn)) S=['leather',mn==='LightWood'?0xb4b0ac:0x605c58];
-    if(/^Shield/.test(name)&&mn==='White') S=['wood',0xf6ecdc];
-    if(!S){ if(/Gem|Ice/.test(mn)){ o.material.emissive=o.material.color.clone(); o.material.emissiveIntensity=0.5; o.material.roughness=0.08; } return; }
-    o.geometry=_boxUV(o.geometry,SURF[S[0]].n,o.matrixWorld);
-    o.material=surfMat(S[0],S[1],{name:mn});
-  });
-}
-
 /* ── Weapons (built in code, parented to the hand bones) ───────────── */
 const WAND_TIP=0.272;   // the middle of the Wand model's crystal, metres above the grip
 function weaponMesh(w, model){
   const g=new T.Group();
   if(model){   // a modelled weapon: already in metres, grip at the origin, along +Y
-    _dressWeapon(model, w.model.m);
     const o=model.scene.clone(true);
     o.traverse(m=>{ if(!m.isMesh) return; m.castShadow=true;
-      const glowing=mt=>{ if(!w.glow||mt.metalness<0.5||w.kind==='wand') return mt;
+      const glowing=mt=>{ if(!w.glow||mt.metalness<0.5||mt.emissiveMap||w.kind==='wand') return mt;   // gems and embers keep their own light
         const c=mt.clone(); c.emissive=new T.Color(w.glow); c.emissiveIntensity=/Gold/.test(mt.name)?0.05:0.18;
         if(mt.metalnessMap){   // one texture for the whole weapon: only its metal glows, not the haft
           c.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= metalnessFactor;'); };
@@ -23539,7 +23518,7 @@ const WEAPON_FRAME={
   sword:{y:[0,-0.7,0.72], x:[1,0,0]}, dagger:{y:[0,-0.5,0.85], x:[1,0,0]},
   axe:{y:[0,-0.85,0.5], x:[0,0,1]},   mace:{y:[0,-0.85,0.5], x:[1,0,0]},
   wand:{y:[0,0.2,1], x:[1,0,0]},
-  staff:{y:[0,1,0.06], x:[1,0,0]},  spear:{y:[0,1,0.06], x:[1,0,0]},
+  staff:{y:[-0.13,1,0.06], x:[1,0,0]},  spear:{y:[0,1,0.06], x:[1,0,0]},
   bow:{y:[0,1,0.3], x:[0,0,1], off:[-0.04,0,0.03]},      crossbow:{y:[0,1,0], x:[1,0,0]},
   shield:{y:[0,1,0], x:[-0.6,0,0.8], off:[-0.02,0.1,0.08]},
 };
@@ -23934,13 +23913,13 @@ async function buildFigure(spec, L){
     const hp=new T.Vector3(), mp=new T.Vector3(); hb.getWorldPosition(hp); mid.getWorldPosition(mp);
     const grip=hp.clone().lerp(mp,0.75);
     const f=WEAPON_FRAME[w.kind]||WEAPON_FRAME.sword, sx=sd==='r'?1:-1;
-    const y=new T.Vector3(...f.y).normalize(), x0=new T.Vector3(f.x[0]*sx,f.x[1],f.x[2]);
+    const fx=(models[wi]&&w.model.x)||f.x, y=new T.Vector3(f.y[0]*sx,f.y[1],f.y[2]).normalize(), x0=new T.Vector3(fx[0]*sx,fx[1],fx[2]);
     const z=new T.Vector3().crossVectors(x0,y).normalize(), x=new T.Vector3().crossVectors(y,z).normalize();
     const qd=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
     if(f.off) grip.add(new T.Vector3(f.off[0]*sx,f.off[1],f.off[2]));
     const qb=new T.Quaternion(); hb.getWorldQuaternion(qb);
     const ws=new T.Vector3(); hb.getWorldScale(ws);
-    const holder=new T.Group(); holder.add(m);
+    const holder=new T.Group(); holder.userData.kind=w.kind; holder.add(m);
     holder.position.copy(hb.worldToLocal(grip)); holder.quaternion.copy(qb.invert().multiply(qd)); holder.scale.setScalar(1/(ws.x*k));   // weapons stay life-size: a halfling's longsword looks long
     hb.add(holder); holders.push(holder);
   });
@@ -23960,6 +23939,12 @@ async function buildFigure(spec, L){
   // about the grip until it clears.
   const floor=floor0*k, X=new T.Vector3(1,0,0);
   holders.forEach(h=>{
+    // Staffs and spears stand upright: they slide up through the hand instead.
+    if(/staff|spear|bow/.test(h.userData.kind)){
+      const up=floor+0.01-new T.Box3().setFromObject(h).min.y;
+      if(up>0){ const p=h.getWorldPosition(new T.Vector3()); p.y+=up; h.position.copy(h.parent.worldToLocal(p)); h.updateMatrixWorld(true); }
+      return;
+    }
     for(let i=0;i<14 && new T.Box3().setFromObject(h).min.y<floor+0.04;i++){
       const pq=h.parent.getWorldQuaternion(new T.Quaternion());
       h.quaternion.premultiply(pq.clone().invert().multiply(new T.Quaternion().setFromAxisAngle(X,-0.09)).multiply(pq));

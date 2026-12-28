@@ -24,19 +24,16 @@ Used by the Equip tab's 3D paperdoll (see the `3D PAPERDOLL` module near the end
 
 ## Weapons (`weapons/`)
 
-- **Medieval Weapons** by [Quaternius](https://quaternius.com), CC0 1.0 (licence file in the pack): swords, claymore, daggers, axes, hammers, spear, scythe, bows and shields.
-- **RPG Asset Pack** by [Quaternius](https://quaternius.com), CC0 1.0 per the pack's listing (the zip itself carries no licence file): `IceStaff`, `Staff`, `WoodenStaff`. Its exports have no material colours (they live in the Blender node materials), so these were coloured by material name (Wood, Gem, Ice, Staff).
-- Converted from the packs' OBJ exports: each weapon merged to one mesh, then welded and meshopt-compressed. The originals are attached to the `Models-raw` release.
-- Every file is baked to the doll's convention: metres, grip at the origin, length along +Y, blade edges along ±X; bows bulge toward +X with the string on -X; shields face +X. Staffs are 1.6 m with the grip a third of the way up.
-- **RPG items pack** (`Objects.zip`; its licence file calls it "LowPoly Models") by [Quaternius](https://quaternius.com), CC0 1.0: the golden variants `Sword_Big_Golden`, `Dagger_Golden`, `Axe_Small_Golden`, `Axe_Double_Golden` and `Hammer_Double_Golden`, used for legendary and artifact gear. These share their meshes with the Medieval Weapons ones, so each was baked with the transform that maps its steel twin onto the existing model (the hammer is matched on its haft, where the hand grips). `Axe_Double_Golden` is a different axe from `Axe_Double`, so it is scaled to the same length with the grip at mid-haft.
-- Which item shows which model is `_weaponModel` in `index.html`; only whips are still built in code.
-- `Mace`, `Crossbow` and `Wand` were generated with [Higgsfield](https://higgsfield.ai) (image, then image-to-3D with PBR maps), baked to the same convention, with 512px WebP textures inside the GLB. The crossbow's stock runs along +Z.
-- The Quaternius weapons carry no texture coordinates or textures: the viewer box-projects them and gives each material name a shared surface (`WEAPON_SURF`, `_boxUV`).
+- All generated with [Higgsfield](https://higgsfield.ai): a concept image each, then image-to-3D with PBR maps. They replaced the untextured Quaternius models, whose originals are attached to the `Models-raw` and `Weapons_Objects` releases.
+- Every file is baked to the doll's convention: metres, grip at the origin, length along +Y; single blades face +X; bows bulge toward +X with the string (added while baking) on -X; shields face +X. The crossbow's stock runs along +Z.
+- About 3,000-7,000 triangles each, meshopt-compressed, with WebP textures inside the GLB: colour 640px (shields 768px), the other maps 512px. `Mace`, `Crossbow` and `Wand` use 512px throughout.
+- `Staff`, `IceStaff`, `GlassStaff`, `Claymore` and `Bow_Evil` carry a glow map; `GlassStaff` is part transparent.
+- Which item shows which model is `_weaponModel` in `index.html`.
 
 ## Surfaces (`tex/Mat_*`)
 
 - Tileable steel, gold, wood, leather, cloth and stone, generated with Higgsfield, evened out and made seamless, 512px WebP. `Mat_*_N` are normal maps derived from each one's brightness.
-- Used for the weapons, hats, cape and code-built props (`surfMat`), and the floor.
+- Used for the hats, cape and code-built props (`surfMat`), and the floor.
 
 ## Interface art (`ui/`)
 
@@ -44,9 +41,9 @@ Used by the Equip tab's 3D paperdoll (see the `3D PAPERDOLL` module near the end
 
 ## Item icons (`icons/`)
 
-- All icons are 128px WebP, repainted with Higgsfield from the renders described below, keeping each one's shape, angle and colours. `Wand`, `Rod`, `Spear`, `Crossbow`, `Mace`, `Whip`, `Boots`, `Cloak`, `Belt`, `Helmet`, `Orb` and `Tools` are new.
+- Weapons, shields and staffs are rendered from the models in `weapons/` (three.js, orthographic, transparent, 128px WebP), apart from `Mace`, `Crossbow` and `Wand`, which belong to the next group.
+- The other icons are 128px WebP, repainted with Higgsfield from the renders described below, keeping each one's shape, angle and colours. `Wand`, `Rod`, `Spear`, `Crossbow`, `Mace`, `Whip`, `Boots`, `Cloak`, `Belt`, `Helmet`, `Orb` and `Tools` are new.
 
 - The originals: rendered icons from the same Quaternius RPG items pack, CC0 1.0: trimmed and resized from the pack's 1000px PNGs to 96px WebP. Only the icons the app can pick are kept.
-- The pack has no shields or staffs, so `Shield_*`, `Staff`, `IceStaff` and `WoodenStaff` were rendered from the GLBs in `weapons/` (three.js, orthographic three-quarter view, transparent background) and put through the same trim and resize.
-- Which item shows which icon is `itemIconName` in `index.html` (by name, then type); shields and staffs pick the same model the paperdoll shows. Items with no fitting icon (slings, nets, some wondrous items) keep the type's emoji.
+- Which item shows which icon is `itemIconName` in `index.html` (by name, then type); weapons, shields and staffs pick the same model the paperdoll shows. Items with no fitting icon (slings, nets, some wondrous items) keep the type's emoji.
 - The original pack (Weapons and Objects zips, with Blender, FBX and OBJ exports) is attached to the `Weapons_Objects` release.
