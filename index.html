@@ -19731,7 +19731,7 @@ const _RACE_FEATURES=[
   {k:['goliath'],         skin:'grey', face:'heavy', baldBias:true},
   {k:['firbolg'],         skin:'firbolg', face:'broad', ears:'long', bigNose:true},
   {k:['tabaxi','leonin'], skin:'fur', ears:'cat', eyes:'slit', furJaw:true, noHairStyleLong:true},
-  {k:['kenku','aarakocra'],skin:'feather', beak:true, noHair:true, crest:true},
+  {k:['kenku','aarakocra','owlin'],skin:'feather', beak:true, noHair:true, crest:true},
   {k:['warforged'],       skin:'metal', eyes:'glowdot', noHair:true, plates:true},
   {k:['genasi (air)'],    skin:'genasiAir'},
   {k:['genasi (fire)'],   skin:'genasiFire', hairDef:'#e06a2a', eyes:'glow'},
@@ -23339,7 +23339,7 @@ function _weaponModel(it, kind){
       if(/maul|great ?hammer/.test(n)) return {m:grand?'Hammer_Double_Golden':'Hammer_Double'};
       if(/hammer|pick/.test(n)) return {m:'Hammer_Small'};
       return {m:'Mace'};
-    case 'crossbow': return {m:'Crossbow',k:/hand crossbow/.test(n)?0.6:/light/.test(n)?0.85:1};
+    case 'crossbow': return {m:'Crossbow',x:[0,-0.25,1],y:[-0.85,0.5,0],rod:'x',at:-0.16,k:/hand crossbow/.test(n)?0.6:/light/.test(n)?0.85:1};
     case 'wand': return {m:'Wand'};
     case 'spear': return /scythe/.test(n)?{m:'Scythe',x:[0,0,1]}:{m:'Spear'};   // the scythe's blade reaches forward
     case 'staff':
@@ -23410,9 +23410,10 @@ function dollSpec(char){
   if(race) return {body, skin:race.skin, race, parts, dyes, ears:null, tail:null, height, build:{w:1,legs:1,head:1},
     hat:hat?{kind:hat, glow:RARITY_GLOW[eq.head.rarity]||null}:null, hooded,
     cape:/cloak|cape|mantle/.test(allNames), horns:null, hornCol:null, weapons};
+  const own=_raceHead(char, body, h);
   // Brows take the character's hair colour; hairless races have none.
   const brow=F.noHair?null:_parseColorWord(char.hair,_HAIR_WORDS,F.hairDef||'#3d2718');
-  return {body, skin, brow, parts, dyes, ears:hooded?null:(F.ears||null), tail:_raceTail(char.race), height, build:{w:RB.w,legs:RB.legs,head:RB.head},
+  return {body, skin:own?own.skin:skin, own, hooded, brow, parts, dyes, ears:hooded||own?null:(F.ears||null), tail:_raceTail(char.race), height, build:{w:RB.w,legs:RB.legs,head:RB.head,arms:RB.arms||1,stoop:RB.stoop||0},
     hat:hat?{kind:hat, glow:RARITY_GLOW[eq.head.rarity]||null}:null,
     cape:/cloak|cape|mantle/.test(allNames), horns:hooded&&horns!=='ridge'?null:horns, hornCol:F.skin==='dragon'?skin:'#2b2226', weapons};
 }
@@ -23512,17 +23513,93 @@ function weaponMesh(w, model){
   g.traverse(o=>{ if(!o.isMesh) return; o.castShadow=true; if(o.material.map){ o.updateMatrix(); o.geometry=_boxUV(o.geometry,4,o.matrix); } });
   return g;
 }
-// Where each weapon points, in figure space (+Z front, +X the figure's left),
-// for a right hand; the left hand mirrors X. y = the weapon's length axis.
+// How each weapon is held, in figure space (+Z front, +X the figure's left), for
+// a right hand; the left hand mirrors X.
+//   y, x: where the weapon's length and its blade or face point
+//   arm: 'low' hangs at the side, 'up' has the elbow bent, 'guard' carries a shield
+//   rod: the model axis the fingers close around (default y); a model may name
+//   its own, with `at` for where along it the hand goes
 const WEAPON_FRAME={
-  sword:{y:[0,-0.7,0.72], x:[1,0,0]}, dagger:{y:[0,-0.5,0.85], x:[1,0,0]},
-  axe:{y:[0,-0.85,0.5], x:[0,0,1]},   mace:{y:[0,-0.85,0.5], x:[1,0,0]},
-  wand:{y:[0,0.2,1], x:[1,0,0]},
-  staff:{y:[-0.13,1,0.06], x:[1,0,0]},  spear:{y:[0,1,0.06], x:[1,0,0]},
-  bow:{y:[0,1,0.3], x:[0,0,1], off:[-0.04,0,0.03]},      crossbow:{y:[0,1,0], x:[1,0,0]},
-  shield:{y:[0,1,0], x:[-0.6,0,0.8], off:[-0.02,0.1,0.08]},
+  sword:{y:[0.04,-0.5,0.87], x:[1,0,0], arm:'low'}, dagger:{y:[0.04,-0.3,0.95], x:[1,0,0], arm:'low'},
+  axe:{y:[0.04,-0.5,0.87], x:[0,-0.87,-0.5], arm:'low'}, mace:{y:[0.04,-0.5,0.87], x:[1,0,0], arm:'low'},
+  wand:{y:[0.04,0.1,1], x:[1,0,0], arm:'low'},
+  staff:{y:[-0.1,1,0.05], x:[1,0,0], arm:'up'}, spear:{y:[-0.05,1,0.05], x:[1,0,0], arm:'up'},
+  bow:{y:[-0.05,1,0.22], x:[0,0,1], arm:'up'}, crossbow:{y:[0,1,0], x:[1,0,0], arm:'low', rod:'z'},
+  shield:{y:[0,1,0], x:[-0.72,0,0.69], arm:'guard'},
 };
-const FIST={curl:1.1, thumb:0.5};
+// Upper arm and forearm directions for each way of carrying (left side; mirrored).
+const ARM_POSE={
+  rest: [[0.2,-1,0.02],[0.1,-1,0.32]],
+  low:  [[0.24,-1,-0.08],[0.12,-1,0.2]],
+  up:   [[0.26,-1,-0.06],[0.22,-0.22,1]],
+  guard:[[0.3,-1,0.05],[-0.62,-0.12,0.78]],
+};
+const WRIST_MAX=0.75;   // how far (radians) a wrist bends to line up with a handle
+// Half-thicknesses of the palm and of a finger (metres on the unscaled figure).
+const PALM_T=0.015, FINGER_T=0.008;
+const _FINGERS=['index','middle','ring','pinky'];
+const _wp=b=>b.getWorldPosition(new T.Vector3());
+// Turn a bone about a world-space axis.
+function _turn(bone, q){
+  const qw=bone.getWorldQuaternion(new T.Quaternion()), qp=bone.parent.getWorldQuaternion(new T.Quaternion());
+  bone.quaternion.copy(qp.invert().multiply(q.clone().multiply(qw))); bone.updateMatrixWorld(true);
+}
+// A hand's own frame: `along` runs across the knuckles from little finger to
+// index, `out` along the fingers, `palm` out of the palm.
+function _handFrame(B, sd){
+  const h=_wp(B['hand_'+sd]), i=_wp(B['index_01_'+sd]), p=_wp(B['pinky_01_'+sd]);
+  const mid=i.clone().add(p).multiplyScalar(0.5), along=i.sub(p).normalize();
+  const out=mid.clone().sub(h); out.addScaledVector(along,-out.dot(along)).normalize();
+  const palm=new T.Vector3().crossVectors(along,out); if(sd==='l') palm.negate();
+  return {mid, along, out, palm};
+}
+// Bend the wrist so a handle along `dir` lies across the palm; returns the new frame.
+function _alignHand(B, sd, dir){
+  const f=_handFrame(B,sd), hand=B['hand_'+sd];
+  const q=new T.Quaternion().setFromUnitVectors(f.along,dir), a=2*Math.acos(Math.min(1,Math.abs(q.w)));
+  if(a>WRIST_MAX) q.copy(new T.Quaternion().slerp(q,WRIST_MAX/a));
+  _turn(hand,q);
+  return _handFrame(B,sd);
+}
+// Close the fingers around a handle of radius `r` whose centre line passes
+// through `c` along `dir`: each joint bends until the far half of its bone touches.
+function _closeHand(B, sd, c, dir, r){
+  const f=_handFrame(B,sd), axis=new T.Vector3().crossVectors(f.out,f.palm).normalize();
+  const gap=(p,q)=>{ let m=1e9; for(let i=4;i<=6;i++){ const v=p.clone().lerp(q,i/6).sub(c); m=Math.min(m,v.addScaledVector(dir,-v.dot(dir)).length()); } return m; };
+  const STEP=0.06, LIM=[1.45,1.75,1.2];
+  _FINGERS.forEach(fn=>{ for(let j=1;j<=3;j++){
+    const b=B[fn+'_0'+j+'_'+sd], n=B[fn+'_0'+(j+1)+'_'+sd]||B[fn+'_04_leaf_'+sd]; if(!b||!n) return;
+    const p=_wp(b), v=_wp(n).sub(p); let a=0;
+    while(a<LIM[j-1] && gap(p, v.clone().applyAxisAngle(axis,a+STEP).add(p))>=r+FINGER_T) a+=STEP;
+    _turn(b,new T.Quaternion().setFromAxisAngle(axis,a));
+  } });
+  // The thumb comes round the other way and rests over the fingers.
+  const at=(deg,up)=>{ const t=deg*Math.PI/180, R=r+FINGER_T*(deg>95?2.2:1.2);
+    return c.clone().addScaledVector(dir,up).addScaledVector(f.out,-Math.cos(t)*R).addScaledVector(f.palm,Math.sin(t)*R); };
+  const base=_wp(B['thumb_01_'+sd]||B['hand_'+sd]).sub(c).dot(dir);
+  [[1,45,0.75],[2,95,0.6],[3,140,0.45]].forEach(([j,deg,u])=>{
+    const b=B['thumb_0'+j+'_'+sd], n=B['thumb_0'+(j+1)+'_'+sd]||B['thumb_04_leaf_'+sd]; if(!b||!n) return;
+    const p=_wp(b);
+    _turn(b,new T.Quaternion().setFromUnitVectors(_wp(n).sub(p).normalize(), at(deg,base*u).sub(p).normalize()));
+  });
+}
+// The handle where the hand takes it: its centre and radius, from the vertices
+// within a few centimetres of `at` along the model's `rod` axis (metres).
+function _handleAt(obj, rod, at){
+  obj.updateMatrixWorld(true);
+  const inv=obj.matrixWorld.clone().invert(), M=new T.Matrix4(), v=new T.Vector3(), [ax,u,w]={x:['x','y','z'],y:['y','x','z'],z:['z','x','y']}[rod];
+  for(const h of [0.03,0.06,0.12]){
+    const U=[],W=[];
+    obj.traverse(o=>{ if(!o.isMesh||o.material.name==='String') return; M.multiplyMatrices(inv,o.matrixWorld);
+      const P=o.geometry.attributes.position; for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(M); if(Math.abs(v[ax]-at)<h){ U.push(v[u]); W.push(v[w]); } } });
+    if(U.length<12) continue;
+    const mid=a=>{ a=a.slice().sort((p,q)=>p-q); return (a[Math.floor(a.length*0.08)]+a[Math.floor(a.length*0.92)])/2; };
+    const cu=mid(U), cw=mid(W), d=U.map((x,i)=>Math.hypot(x-cu,W[i]-cw)).sort((p,q)=>p-q);
+    const c=new T.Vector3(); c[ax]=at; c[u]=cu; c[w]=cw;
+    return {c, r:Math.min(0.026,Math.max(0.008,d[Math.floor(d.length*0.6)]))};
+  }
+  const c=new T.Vector3(); c[ax]=at; return {c, r:0.014};
+}
 
 // Horns from the race table (the same flags the portrait generator uses),
 // built in figure space, rooted on the mannequin head and attached to its bone.
@@ -23552,7 +23629,7 @@ function addHorns(head, kind, col){
 // Hats and headbands, built in figure space around the mannequin head
 // (HEAD_EGG) and attached to the head bone. A magic headband gets a gem in
 // its rarity colour.
-function addHat(head, hat){
+function addHat(head, hat, fit=[1,1,1]){
   const hp=new T.Vector3(); head.getWorldPosition(hp);
   const k=head.getWorldScale(new T.Vector3()).y, [cx,cy,cz]=HEAD_EGG.c, [rx,ry,rz]=HEAD_EGG.r;
   const g=new T.Group();
@@ -23581,28 +23658,30 @@ function addHat(head, hat){
     add(new T.CylinderGeometry(0.075,0.088,0.125,28,1,false),mat,[cx,y+0.062,cz-0.004],[-0.08,0,0],[1,1,1.18]);
     add(new T.CylinderGeometry(0.089,0.089,0.02,28,1,true),cloth(0x484644,'leather'),[cx,y+0.012,cz-0.004],[-0.08,0,0],[1,1,1.18]);
   }
-  g.scale.setScalar(k); g.position.copy(hp);   // built relative to the head bone
+  g.scale.set(...fit).multiplyScalar(k); g.position.copy(hp).add(new T.Vector3(cx*(1-fit[0]),cy*(1-fit[1]),cz*(1-fit[2])).multiplyScalar(k));   // built relative to the head bone
   head.attach(g);
 }
 
 /* ── Race builds ───────────────────────────────────────────────────────
-   h: typical height (m), w: breadth, legs: leg length, head: head size.
+   h: typical height (m), w: breadth, legs: leg length, head: head size,
+   arms: arm length, stoop: how far the upper back leans forward (radians).
    First keyword match wins; a readable Height from creation overrides h. */
 const RACE_BUILD=[
   {k:['halfling'],               h:0.95, w:1.02, legs:0.9,  head:1.14},
-  {k:['gnome'],                  h:1.0,  w:1.0,  legs:0.9,  head:1.16},
+  {k:['gnome'],                  h:0.98, w:1.12, legs:0.8,  head:1.3},
   {k:['goblin'],                 h:1.05, w:0.95, legs:0.92, head:1.14},
   {k:['kobold'],                 h:0.95, w:0.95, legs:0.92, head:1.08},
   {k:['fairy'],                  h:0.85, w:0.9,  legs:0.95, head:1.12},
   {k:['duergar','dwarf'],        h:1.38, w:1.22, legs:0.86, head:1.08},
   {k:['harengon'],               h:1.45, w:0.94, legs:1.04, head:1.04},
-  {k:['kenku','aarakocra','owlin'],h:1.55,w:0.9, legs:1.0,  head:1.02},
+  {k:['owlin'],                  h:1.5,  w:0.98, legs:0.94, head:1.16},
+  {k:['kenku','aarakocra'],      h:1.55, w:0.9,  legs:1.0,  head:1.02},
   {k:['tortle'],                 h:1.6,  w:1.3,  legs:0.9,  head:1.0},
   {k:['goliath'],                h:2.2,  w:1.16, legs:1.02, head:0.95},
   {k:['firbolg'],                h:2.15, w:1.12, legs:1.0,  head:0.96},
   {k:['loxodon'],                h:2.15, w:1.26, legs:0.98, head:1.0},
   {k:['minotaur'],               h:2.0,  w:1.2,  legs:1.0,  head:1.0},
-  {k:['bugbear'],                h:2.0,  w:1.1,  legs:1.02, head:0.98},
+  {k:['bugbear'],                h:2.15, w:1.2,  legs:0.92, head:1.06, arms:1.14, stoop:0.16},
   {k:['centaur'],                h:2.0,  w:1.08, legs:1.0,  head:1.0},
   {k:['warforged'],              h:1.9,  w:1.12, legs:1.0,  head:0.98},
   {k:['dragonborn'],             h:1.92, w:1.12, legs:1.0,  head:1.0},
@@ -23614,6 +23693,22 @@ const RACE_BUILD=[
   {k:['tabaxi','yuan-ti'],       h:1.78, w:0.95, legs:1.02, head:1.0},
   {k:['aasimar'],                h:1.8,  w:1.0,  legs:1.0,  head:1.0},
 ];
+// Races with a sculpted head of their own on the shared body (models/heads/).
+// m: the head model (one per body, or several to pick from), skin: the tone of
+// the neck and hands, hide: the hands' fur or feathers, hand: their tint, wings: folded on the back,
+// grey: how far the colours fade to stone grey, fit: how much wider, taller and
+// deeper than the shared skull (HEAD_EGG) it is, for headgear. First keyword match wins.
+const RACE_HEADS=[
+  {k:['deep gnome','svirfneblin'], m:{Male:'Gnome_Male',Female:'Gnome_Female'}, skin:'#6f6a6c', grey:0.8, fit:[1.24,1.1,1.42]},
+  {k:['gnome'],   m:{Male:'Gnome_Male',Female:'Gnome_Female'}, skin:'#a8603c', fit:[1.24,1.1,1.42]},
+  {k:['bugbear'], m:{Male:'Bugbear_Male',Female:'Bugbear_Female'}, skin:{Male:'#7a3520',Female:'#4a3a2c'}, hide:'Mat_fur', hand:{Male:'#b8a89c',Female:'#4c5450'}, fit:[1.32,1.14,1.42]},
+  {k:['owlin'],   m:['Owlin_1','Owlin_2'], skin:['#9a8468','#e0c090'], hide:'Mat_feather', hand:['#c8bcae','#ffe8c4'], wings:'Owlin_Wing', fit:[1.46,1.14,1.42]},
+];
+function _raceHead(char, body, h){
+  const r=String(char.race||'').toLowerCase(), b=RACE_HEADS.find(b=>b.k.some(k=>r.indexOf(k)>=0)); if(!b) return null;
+  const key=Array.isArray(b.m)?h%b.m.length:body;
+  return {m:b.m[key], skin:typeof b.skin==='string'?b.skin:b.skin[key], hide:b.hide||null, hand:b.hand?b.hand[key]:null, wings:b.wings||null, grey:b.grey||0, fit:b.fit};
+}
 // Sculpted race bodies (Quaternius Fantasy Races Kit, models/Race_*.glb).
 // m: the model, tex: its texture set, v: skin colourways to pick from
 // (models/tex/Race_<tex>_<Body>_<v>.webp), hair: a fixed hair colour in
@@ -23815,6 +23910,7 @@ function _showBaseHead(root, spec, tone){
     if(!o.isSkinnedMesh) return;
     const mn=o.material.name||'';
     o.castShadow=true; o.frustumCulled=false;
+    if(spec.own){ if(/Superhero/.test(mn)){ o.material=skinM; o.geometry=_headOnly(o,['neck_01'],['Head']); o.visible=true; } return; }   // just the neck
     if(mn==='MI_Eyes'){ o.material=new T.MeshStandardMaterial({map:tex('Base_Eye',true), roughness:0.25}); o.visible=true; }
     else if(/^MI_Hair_\d/.test(mn)){
       if(!spec.brow) return;
@@ -23824,32 +23920,104 @@ function _showBaseHead(root, spec, tone){
   });
 }
 // The triangles of a skinned body mostly weighted to the head and neck.
-function _headOnly(mesh){
-  const g=mesh.geometry;
-  if(g.userData.headOnly) return g.userData.headOnly;
-  const keep=new Set(mesh.skeleton.bones.map((b,i)=>RACE_HEAD_BONES.includes(b.name)?i:-1).filter(i=>i>=0));
+function _headOnly(mesh, bones=RACE_HEAD_BONES, not=[]){
+  const g=mesh.geometry, key='only_'+bones+not;
+  if(g.userData[key]) return g.userData[key];
+  const keep=new Set(mesh.skeleton.bones.map((b,i)=>bones.includes(b.name)?i:-1).filter(i=>i>=0));
   const si=g.attributes.skinIndex, sw=g.attributes.skinWeight;
   const onHead=v=>{ let w=0; for(let c=0;c<4;c++) if(keep.has(si.getComponent(v,c))) w+=sw.getComponent(v,c); return w>=0.5; };
+  const drop=new Set(mesh.skeleton.bones.map((b,i)=>not.includes(b.name)?i:-1).filter(i=>i>=0));
+  const off=v=>{ for(let c=0;c<4;c++) if(drop.has(si.getComponent(v,c))&&sw.getComponent(v,c)>0.5) return true; return false; };
   const idx=g.index.array, out=[];
   for(let i=0;i<idx.length;i+=3){
+    if(drop.size&&off(idx[i])&&off(idx[i+1])&&off(idx[i+2])) continue;
     if(onHead(idx[i])||onHead(idx[i+1])||onHead(idx[i+2])) out.push(idx[i],idx[i+1],idx[i+2]);
   }
   const h=g.clone(); h.setIndex(out);
-  return g.userData.headOnly=h;
+  return g.userData[key]=h;
 }
+// A mesh's geometry in its file's space, as plain floats.
+function _flatGeo(o){
+  const g=new T.BufferGeometry(), src=o.geometry, v=new T.Vector3(), nm=new T.Matrix3().getNormalMatrix(o.matrixWorld);
+  const P=new Float32Array(src.attributes.position.count*3), N=new Float32Array(P.length);
+  for(let i=0;i<P.length/3;i++){
+    v.fromBufferAttribute(src.attributes.position,i).applyMatrix4(o.matrixWorld).toArray(P,i*3);
+    v.fromBufferAttribute(src.attributes.normal,i).applyMatrix3(nm).normalize().toArray(N,i*3);
+  }
+  g.setAttribute('position',new T.BufferAttribute(P,3)); g.setAttribute('normal',new T.BufferAttribute(N,3));
+  g.setAttribute('uv',src.attributes.uv); g.setIndex(src.index); return g;
+}
+// Press the parts of a race's head that would poke through headgear back onto
+// the skull. `all`: a helmet or hood covers the lot; otherwise only the crown
+// of the head, under a hat.
+function _pressHead(geo, all, fit){
+  const c=new T.Vector3(...HEAD_EGG.c), r=new T.Vector3(...HEAD_EGG.r).multiply(new T.Vector3(...fit)), v=new T.Vector3(), d=new T.Vector3(), P=geo.attributes.position;
+  for(let i=0;i<P.count;i++){
+    v.fromBufferAttribute(P,i); d.copy(v).sub(c).divide(r);
+    const low=all&&d.y<0?d.y:0; d.y-=low;   // straight down below the middle: jaw and neck
+    const n=d.length(), lim=all?(d.z>0.6*n?1.04:0.97):0.98;
+    if(n<=lim) continue;
+    const t=all?1:T.MathUtils.smoothstep(v.y,0.115,0.15); if(!t) continue;
+    d.multiplyScalar(lim/n); d.y+=low; d.multiply(r).add(c); v.lerp(d,t); P.setXYZ(i,v.x,v.y,v.z);
+  }
+  geo.computeVertexNormals();
+}
+// Headgear made for the shared skull, let out to go round a bigger head (bind
+// space; what lies on the shoulders stays put).
+function _fitHeadgear(o, fit){
+  // The file packs positions small and unpacks them in the bind matrices.
+  const sk=o.skeleton, bi=sk.bones.findIndex(b=>b.name==='Head'); if(bi<0) return;
+  const M=sk.bones[bi].matrixWorld.clone().multiply(sk.boneInverses[bi]).multiply(o.bindMatrix), inv=M.clone().invert(), v=new T.Vector3();
+  const g=o.geometry=_flatSkinned(o.geometry), P=g.attributes.position, head=_wp(sk.bones[bi]), c=new T.Vector3(...HEAD_EGG.c).add(head);
+  for(let i=0;i<P.count;i++){
+    v.fromBufferAttribute(P,i).applyMatrix4(M);
+    const t=T.MathUtils.smoothstep(v.y,head.y-0.12,head.y);
+    v.sub(c); v.x*=1+(fit[0]-1)*t; v.y*=1+(fit[1]-1)*t; v.z*=1+(fit[2]-1)*t;
+    v.add(c).applyMatrix4(inv); P.setXYZ(i,v.x,v.y,v.z);
+  }
+}
+function _flatSkinned(src){
+  const g=src.clone(), a=src.attributes.position, P=new Float32Array(a.count*3);
+  for(let i=0;i<a.count;i++){ P[i*3]=a.getX(i); P[i*3+1]=a.getY(i); P[i*3+2]=a.getZ(i); }
+  g.setAttribute('position',new T.BufferAttribute(P,3)); return g;
+}
+// The sculpted head (and folded wings) of a race on the shared body.
+function addRaceHead(spec, B, head, wing){
+  const paint=m=>{ m=m.clone(); m.metalness=Math.min(m.metalness,0.3); m.color.setScalar(0.86);
+    if(spec.own.grey){ const u={uGrey:{value:spec.own.grey}};
+      m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,u); sh.fragmentShader='uniform float uGrey;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb,vec3(0.299,0.587,0.114)))*vec3(0.92,0.94,1.04), uGrey);'); };
+      m.customProgramCacheKey=()=>'toh-grey'; }
+    return m; };
+  const put=(gltf, bone, at, rot, scale, press)=>{
+    const g=new T.Group(); gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o=>{ if(!o.isMesh) return; const geo=_flatGeo(o); if(press!=null) _pressHead(geo,press,spec.own.fit);
+      const m=new T.Mesh(geo,paint(o.material)); m.castShadow=true; g.add(m); });
+    g.position.copy(at); if(rot) g.rotation.set(...rot); g.scale.set(...scale); bone.attach(g); return g; };
+  const hp=_wp(B.Head), k=B.Head.getWorldScale(new T.Vector3()).y;
+  const hatted=spec.hat&&spec.hat.kind!=='band'||spec.parts.some(p=>/Crown/.test(p));
+  put(head, B.Head, hp, null, [k,k,k], spec.hooded?true:hatted?false:null);
+  if(wing && B.clavicle_l && B.spine_03) ['l','r'].forEach(sd=>{ const q=sd==='l'?1:-1, c=_wp(B['upperarm_'+sd]);
+    put(wing, B.spine_03, new T.Vector3(c.x*0.72,c.y+0.02,c.z-0.13), WING_ROT.map((a,i)=>i?a*q:a), [WING_K*q,WING_K,WING_K]); });
+}
+const WING_ROT=[0.1,2.5,0.12], WING_K=1;
+
 // Directions for Tail_1…Tail_7 (figure space, +Z front): down, then back and
 // a little to one side.
 const TAIL_REST=[[0,-0.7,-0.7],[0,-0.9,-0.45],[0.03,-0.95,-0.3],[0.06,-0.85,-0.5],[0.09,-0.6,-0.8],[0.12,-0.3,-0.95],[0.14,-0.1,-1]];
 async function buildFigure(spec, L){
   const R=spec.race;
   const names=[R?'Race_'+R.m+'_'+spec.body:'Base_'+spec.body, ...spec.parts];
-  const loaded=await Promise.all(names.map(n=>glb(n)));
+  const own=spec.own, [loaded,ownHead,ownWing]=await Promise.all([Promise.all(names.map(n=>glb(n))),
+    own?glb('heads/'+own.m):null, own&&own.wings?glb('heads/'+own.wings):null]);
   const root=cloneScene(loaded[0].scene);
   let skel=null; root.traverse(o=>{ if(o.isSkinnedMesh&&!skel) skel=o.skeleton; });
   const boneBy={}; skel.bones.forEach(b=>boneBy[b.name]=b);
   // Bare skin on the outfits (hands): the race's tone. A sculpted race passes
   // its colourway's typical tone, already dark.
-  const skinMat=new T.MeshStandardMaterial({color:new T.Color(spec.skin).multiplyScalar(R?1:0.62), roughness:0.6});
+  const skinMat=new T.MeshStandardMaterial({color:new T.Color(spec.skin).multiplyScalar(R||own?1:0.62), roughness:0.6});
+  if(own&&own.hide){ const t=tex(own.hide,true); t.wrapS=t.wrapT=T.RepeatWrapping; t.repeat.set(5,5);
+    skinMat.map=t; skinMat.roughness=0.9; }
   const cloth={};
   const clothMat=f=>cloth[f]||(cloth[f]=gradedMat(spec.dyes[f]||f, L, f==='Knight'));
   const pick=n=>{ const f=/MI_(Knight|Noble|Wizard|Ranger|Peasant)/.exec(n);
@@ -23860,7 +24028,9 @@ async function buildFigure(spec, L){
   // Outfits cover the body; only its head and neck show.
   root.traverse(o=>{ if(o.isSkinnedMesh) o.visible=false; });
   if(R) _showRaceHead(root, R, spec);
-  else _showBaseHead(root, spec, skinMat.color);
+  else _showBaseHead(root, spec, skinMat.color.clone());
+  if(own&&own.hand) skinMat.color.set(own.hand);
+  const gear=[];
   // Every other piece shares the base skeleton, so one pose drives them all.
   for(let i=1;i<loaded.length;i++){
     const sc=cloneScene(loaded[i].scene), meshes=[];
@@ -23869,11 +24039,14 @@ async function buildFigure(spec, L){
       const bones=o.skeleton.bones.map(b=>boneBy[b.name]||b);
       o.bind(new T.Skeleton(bones,o.skeleton.boneInverses), o.bindMatrix);
       assign(o); root.add(o);
+      if(own&&/_Head_/.test(names[i])) gear.push(o);
     });
   }
+  gear.forEach(o=>_fitHeadgear(o, own.fit));
   // Race proportions on the skeleton: leg length and head size.
   ['thigh_l','thigh_r'].forEach(n=>boneBy[n]?.scale.setScalar(spec.build.legs));
   boneBy.Head?.scale.setScalar(spec.build.head);
+  ['upperarm_l','upperarm_r'].forEach(n=>boneBy[n]?.scale.setScalar(spec.build.arms||1));
   root.updateMatrixWorld(true);
   const hp0=new T.Vector3(); boneBy.Head.getWorldPosition(hp0);
   const top0=hp0.y+0.21*spec.build.head;
@@ -23893,64 +24066,70 @@ async function buildFigure(spec, L){
     bone.updateMatrixWorld(true);
   };
   const B=boneBy, mx=(v,sd)=>sd==='r'?[-v[0],v[1],v[2]]:v;
+  if(spec.build.stoop){ const a=new T.Vector3(1,0,0), q=x=>new T.Quaternion().setFromAxisAngle(a,x), st=spec.build.stoop;   // shoulders forward, eyes still level
+    if(B.spine_02) _turn(B.spine_02,q(st*0.5)); if(B.spine_03) _turn(B.spine_03,q(st*0.5)); if(B.neck_01) _turn(B.neck_01,q(st*0.5)); if(B.Head) _turn(B.Head,q(-st*1.5)); }
+  const armOf=sd=>{ const w=spec.weapons.find(w=>w.hand===sd); return w?(WEAPON_FRAME[w.kind]||WEAPON_FRAME.sword).arm:'rest'; };
   ['l','r'].forEach(sd=>{
-    aim(B['upperarm_'+sd],B['lowerarm_'+sd],mx([0.2,-1,0.02],sd));
-    aim(B['lowerarm_'+sd],B['hand_'+sd],mx([0.1,-1,0.32],sd));
-    aim(B['hand_'+sd],B['middle_01_'+sd],mx([0.12,-1,0.18],sd));
+    const [up,fore]=ARM_POSE[armOf(sd)];
+    aim(B['upperarm_'+sd],B['lowerarm_'+sd],mx(up,sd));
+    aim(B['lowerarm_'+sd],B['hand_'+sd],mx(fore,sd));
+    aim(B['hand_'+sd],B['middle_01_'+sd],mx(armOf(sd)==='rest'?[0.12,-1,0.18]:fore,sd));
   });
   // A modelled tail (Dragonborn) is rigged sticking straight back: let it hang
   // down behind the legs and curl out along the floor.
   TAIL_REST.forEach((d,i)=>aim(B['Tail_'+(i+1)],B['Tail_'+(i+2)],d));
-  const held={r:false,l:false}, holders=[];
+  const held={r:false,l:false};
   root.updateMatrixWorld(true);
   const floor0=new T.Box3().setFromObject(root).min.y;   // the feet, before anything is held
   const models=await Promise.all(spec.weapons.map(w=>w.model?glb('weapons/'+w.model.m).catch(()=>null):null));
   spec.weapons.forEach((w,wi)=>{
-    const sd=w.hand, hb=B['hand_'+sd], mid=B['middle_01_'+sd]; if(!hb||!mid) return;
+    const sd=w.hand, hb=B['hand_'+sd]; if(!hb||!B['index_01_'+sd]) return;
     held[sd]=true;
     const m=weaponMesh(w, models[wi]);
-    // Grip point: between the palm and the finger roots
-    const hp=new T.Vector3(), mp=new T.Vector3(); hb.getWorldPosition(hp); mid.getWorldPosition(mp);
-    const grip=hp.clone().lerp(mp,0.75);
-    const f=WEAPON_FRAME[w.kind]||WEAPON_FRAME.sword, sx=sd==='r'?1:-1;
-    const fx=(models[wi]&&w.model.x)||f.x, y=new T.Vector3(f.y[0]*sx,f.y[1],f.y[2]).normalize(), x0=new T.Vector3(fx[0]*sx,fx[1],fx[2]);
+    if(/staff|spear|bow$/.test(w.kind)&&w.kind!=='crossbow'){   // poles and bows are cut to their owner
+      const b=new T.Box3().setFromObject(m), q=Math.min(1,1.4*spec.height/(b.max.y-b.min.y)); m.children.forEach(o=>{ o.scale.multiplyScalar(q); o.position.multiplyScalar(q); }); }
+    const f=WEAPON_FRAME[w.kind]||WEAPON_FRAME.sword, sx=sd==='r'?1:-1, rod=(models[wi]&&w.model.rod)||f.rod||'y';
+    const fx=(models[wi]&&w.model.x)||f.x, fy=(models[wi]&&w.model.y)||f.y, y=new T.Vector3(fy[0]*sx,fy[1],fy[2]).normalize(), x0=new T.Vector3(fx[0]*sx,fx[1],fx[2]);
+    const bb=new T.Box3().setFromObject(m), handY=(_wp(hb).y-floor0)*k;   // metres above the floor
+    let at=models[wi]?(w.model.at||0)*(w.model.k||1):0;   // where along the weapon the hand takes it
+    if(f.arm==='low' && rod==='y'){
+      // A life-size blade in a small hand would reach the floor: hold it flatter.
+      const reach=bb.max.y+0.04, low=-(handY-0.1)/reach;
+      if(y.y<low){ const h=Math.hypot(y.x,y.z), n=Math.sqrt(1-Math.min(0.99,low*low)); y.set(y.x/h*n,low,y.z/h*n); }
+    } else if(w.kind==='staff'||w.kind==='spear') at=Math.min(bb.max.y-0.15,bb.min.y+(handY-0.03)/y.y);   // its foot rests on the floor
+    else if(w.kind==='bow') at=Math.min(0,bb.min.y+(handY-0.03)/y.y);
     const z=new T.Vector3().crossVectors(x0,y).normalize(), x=new T.Vector3().crossVectors(y,z).normalize();
     const qd=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
-    if(f.off) grip.add(new T.Vector3(f.off[0]*sx,f.off[1],f.off[2]));
-    const qb=new T.Quaternion(); hb.getWorldQuaternion(qb);
-    const ws=new T.Vector3(); hb.getWorldScale(ws);
-    const holder=new T.Group(); holder.userData.kind=w.kind; holder.add(m);
-    holder.position.copy(hb.worldToLocal(grip)); holder.quaternion.copy(qb.invert().multiply(qd)); holder.scale.setScalar(1/(ws.x*k));   // weapons stay life-size: a halfling's longsword looks long
-    hb.add(holder); holders.push(holder);
+    const dir=rod==='z'?z:rod==='x'?x:y;
+    let handle;
+    if(w.kind==='shield'){   // held by a grip behind it
+      const back=bb.min.x-0.045, bar=new T.Mesh(new T.CylinderGeometry(0.013,0.013,0.15,12),surfMat('leather',0x7a6a5c));
+      bar.geometry=_boxUV(bar.geometry,6); bar.position.x=back; bar.castShadow=true; m.add(bar);
+      [1,-1].forEach(e=>{ const s=new T.Mesh(new T.BoxGeometry(0.1,0.018,0.022),surfMat('leather',0x5c4c40)); s.position.set(back+0.045,e*0.07,0); m.add(s); });
+      handle={c:new T.Vector3(back,0,0), r:0.013};
+    } else handle=_handleAt(m, rod, at);
+    const r=handle.r/k, hf=_alignHand(B,sd,dir);
+    const c=hf.mid.clone().addScaledVector(hf.palm,r+PALM_T).addScaledVector(hf.out,-0.004);
+    _closeHand(B,sd,c,dir,r);
+    const qb=hb.getWorldQuaternion(new T.Quaternion()), ws=hb.getWorldScale(new T.Vector3());
+    const holder=new T.Group(); holder.add(m); m.position.copy(handle.c).negate();
+    holder.position.copy(hb.worldToLocal(c.clone())); holder.quaternion.copy(qb.invert().multiply(qd)); holder.scale.setScalar(1/(ws.x*k));   // weapons stay life-size: a halfling's longsword looks long
+    hb.add(holder);
   });
   if(spec.horns && B.Head) addHorns(B.Head, spec.horns, spec.hornCol);
-  if(spec.hat && B.Head) addHat(B.Head, spec.hat);
+  if(spec.hat && B.Head) addHat(B.Head, spec.hat, own?own.fit:undefined);
+  if(own) addRaceHead(spec, B, ownHead, ownWing);
   const tail=addRaceFeatures(spec, B, skinMat);
-  // Curl the fingers of a hand that holds something
-  ['r','l'].forEach(sd=>{ if(!held[sd]) return;
-    ['index','middle','ring','pinky'].forEach(fn=>{ [1,2,3].forEach(j=>{ const b=B[fn+'_0'+j+'_'+sd]; if(b) b.rotateZ(FIST.curl*(j===1?0.8:1)); }); });
-    [1,2].forEach(j=>{ const b=B['thumb_0'+j+'_'+sd]; if(b) b.rotateZ(FIST.thumb); });
+  // An empty hand hangs with its fingers a little bent.
+  ['r','l'].forEach(sd=>{ if(held[sd]||!B['index_01_'+sd]) return;
+    const f=_handFrame(B,sd), axis=new T.Vector3().crossVectors(f.out,f.palm).normalize();
+    _FINGERS.forEach((fn,i)=>[1,2,3].forEach(j=>{ const b=B[fn+'_0'+j+'_'+sd]; if(b) _turn(b,new T.Quaternion().setFromAxisAngle(axis,(j===2?0.32:0.2)+i*0.04)); }));
   });
   root.updateMatrixWorld(true);
   if(spec.cape) addCape(B);
   root.scale.set(k*w, k, k*w);
   root.updateMatrixWorld(true);
-  // A life-size blade in a small hand would reach the floor: tip it forward
-  // about the grip until it clears.
-  const floor=floor0*k, X=new T.Vector3(1,0,0);
-  holders.forEach(h=>{
-    // Staffs and spears stand upright: they slide up through the hand instead.
-    if(/staff|spear|bow/.test(h.userData.kind)){
-      const up=floor+0.01-new T.Box3().setFromObject(h).min.y;
-      if(up>0){ const p=h.getWorldPosition(new T.Vector3()); p.y+=up; h.position.copy(h.parent.worldToLocal(p)); h.updateMatrixWorld(true); }
-      return;
-    }
-    for(let i=0;i<14 && new T.Box3().setFromObject(h).min.y<floor+0.04;i++){
-      const pq=h.parent.getWorldQuaternion(new T.Quaternion());
-      h.quaternion.premultiply(pq.clone().invert().multiply(new T.Quaternion().setFromAxisAngle(X,-0.09)).multiply(pq));
-      h.updateMatrixWorld(true);
-    }
-  });
+  const floor=floor0*k;
   return {root, floor, bones:boneBy, tail, rest:{spine:boneBy.spine_03?.quaternion.clone(), head:boneBy.Head?.quaternion.clone()}};
 }
 
@@ -23998,9 +24177,9 @@ function _resize(){
 }
 function _frame(){
   if(!S.fig) return;
-  // Fit the figure, centred. Stature reads from the race's proportions and
-  // from the life-size weapons, not from where it stands in the frame.
-  const hh=S.fig.height, ww=Math.max(S.fig.width,hh*0.45), t=Math.tan(S.cam.fov*Math.PI/360);
+  // Fit the figure, but let short folk look short: below human height the frame
+  // shrinks only part of the way with them, their feet on the same line.
+  const hh=S.fig.height<1.8?S.fig.height*0.5+0.9:S.fig.height, ww=Math.max(S.fig.width,hh*0.45), t=Math.tan(S.cam.fov*Math.PI/360);
   const d=Math.max((hh*1.14/2)/t, (ww*1.1/2)/(t*S.cam.aspect));
   S.cam.position.set(0,hh*0.53,d); S.cam.lookAt(0,hh*0.5,0); S.cam.updateProjectionMatrix();
 }

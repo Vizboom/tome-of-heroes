@@ -15,6 +15,12 @@ Used by the Equip tab's 3D paperdoll (see the `3D PAPERDOLL` module near the end
 - Converted from the pack's GLB exports: textures stripped out (they live in `tex/` as `Race_<Race>_<Body>_<colourway>.webp`, `Race_<Race>_<Body>_N.webp`, `Race_Hair*.webp` and `Eye_*.webp`, 1024px WebP, eyes 128px), the Elf horn option removed, vertex colours and spare UV sets dropped, meshes quantized and meshopt-compressed.
 - Only the head and neck of the body are drawn (the outfits cover the rest); eyes, hair, fin-ears and the Dragonborn tail are shown, and hair hides under helmets and hoods. The Dragonborn tail is rigged sticking straight back, so the viewer poses its bones to hang (`TAIL_REST`). Which race gets which body and colourway is `RACE_BODIES` in `index.html`; all other races keep the mannequin.
 
+## Race heads (`heads/`)
+
+- `Gnome_Male`, `Gnome_Female`, `Bugbear_Male`, `Bugbear_Female`, `Owlin_1` (great horned owl), `Owlin_2` (barn owl) and `Owlin_Wing` were generated with [Higgsfield](https://higgsfield.ai): a concept image each, then image-to-3D with PBR maps.
+- Metres on the unscaled figure, +Z front, origin at the `Head` bone (`Owlin_Wing`: at the shoulder joint, mirrored for the right side). They ride rigidly on that bone and replace the base head; the base neck stays, tinted. meshopt, WebP textures.
+- Which race gets which head, its hand covering (`tex/Mat_fur`, `tex/Mat_feather`, also from Higgsfield) and how far headgear is let out to fit it is `RACE_HEADS` in `index.html`; heights and proportions are in `RACE_BUILD`.
+
 ## Repainted textures
 
 - The head, ear, fin and tail areas of `Base_*` and `Race_*`, plus `Race_Hair`, `Knight`, `Noble`, `Peasant`, `Ranger` and `Wizard`, carry detail repainted with Higgsfield (scales, skin creases, hair strands, stitching, brocade, scratched steel). Only that detail was taken: UV layout and overall colours are the packs' own. Each body was repainted in its first colourway and the detail carried over to the others.
