@@ -24037,8 +24037,9 @@ function addRaceHead(spec, B, head, wing, leg){
   const hp=_wp(B.Head), k=B.Head.getWorldScale(new T.Vector3()).y;
   const hatted=spec.hat&&spec.hat.kind!=='band'||!spec.own.horned&&spec.parts.some(p=>/Crown/.test(p));
   put(head, B.Head, hp, null, [k/spec.build.w,k,k/spec.build.w], spec.hooded?true:hatted?false:null);
+  const slim=/_Female$/.test(spec.own.m);   // her breeches are cut closer and sit further back
   if(leg) ['l','r'].forEach(sd=>{ const a=_wp(B['foot_'+sd]), q=sd==='l'?1:-1;   // hooves on the floor, fur up into the breeches
-    put(leg, B['calf_'+sd], new T.Vector3(a.x,0,a.z+0.035), null, [1.25*q,1,1.1]); });
+    put(leg, B['calf_'+sd], new T.Vector3(a.x,0,a.z+(slim?0.005:0.035)), null, [(slim?1.15:1.25)*q,1,1.1]); });
   if(wing && B.clavicle_l && B.spine_03) ['l','r'].forEach(sd=>{ const q=sd==='l'?1:-1, c=_wp(B['upperarm_'+sd]);
     put(wing, B.spine_03, new T.Vector3(c.x*0.72,c.y+0.02,c.z-0.13), WING_ROT.map((a,i)=>i?a*q:a), [WING_K*q,WING_K,WING_K]); });
 }
