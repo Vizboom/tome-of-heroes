@@ -15,6 +15,13 @@ Used by the Equip tab's 3D paperdoll (see the `3D PAPERDOLL` module near the end
 - Converted from the pack's GLB exports: textures stripped out (they live in `tex/` as `Race_<Race>_<Body>_<colourway>.webp`, `Race_<Race>_<Body>_N.webp`, `Race_Hair*.webp` and `Eye_*.webp`, 1024px WebP, eyes 128px), the Elf horn option removed, vertex colours and spare UV sets dropped, meshes quantized and meshopt-compressed.
 - Only the head and neck of the body are drawn (the outfits cover the rest); eyes, hair, fin-ears and the Dragonborn tail are shown, and hair hides under helmets and hoods. The Dragonborn tail is rigged sticking straight back, so the viewer poses its bones to hang (`TAIL_REST`). Which race gets which body and colourway is `RACE_BODIES` in `index.html`; all other races keep the mannequin.
 
+## Repainted textures
+
+- The head, ear, fin and tail areas of `Base_*` and `Race_*`, plus `Race_Hair`, `Knight`, `Noble`, `Peasant`, `Ranger` and `Wizard`, carry detail repainted with Higgsfield (scales, skin creases, hair strands, stitching, brocade, scratched steel). Only that detail was taken: UV layout and overall colours are the packs' own. Each body was repainted in its first colourway and the detail carried over to the others.
+- The same detail is worked into the matching `*_N` normal maps. Outfit textures are 1536px, the rest 1024px; `*_ORM` maps are unchanged.
+- `Eye_Orc` is `Eye_Brown` with an amber iris (the pack's was blank white).
+- The race textures are still derived from QAL assets, so the terms above apply to them too.
+
 ## Weapons (`weapons/`)
 
 - **Medieval Weapons** by [Quaternius](https://quaternius.com), CC0 1.0 (licence file in the pack): swords, claymore, daggers, axes, hammers, spear, scythe, bows and shields.
@@ -29,7 +36,7 @@ Used by the Equip tab's 3D paperdoll (see the `3D PAPERDOLL` module near the end
 ## Surfaces (`tex/Mat_*`)
 
 - Tileable steel, gold, wood, leather, cloth and stone, generated with Higgsfield, evened out and made seamless, 512px WebP. `Mat_*_N` are normal maps derived from each one's brightness.
-- Used for the weapons, hats, cape and code-built props (`surfMat`), the floor, and as a fine grain over the outfits (`gradedMat`).
+- Used for the weapons, hats, cape and code-built props (`surfMat`), and the floor.
 
 ## Interface art (`ui/`)
 
